@@ -12,6 +12,7 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
   const [error, setError]       = useState("");
   const [loading, setLoading]   = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,7 +22,13 @@ export default function LoginPage() {
     const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (authError) {
-      setError("Invalid email or password. Please try again.");
+      if (authError.message?.toLowerCase().includes("email not confirmed")) {
+        setError("Please check your email and click the confirmation link before signing in.");
+      } else if (authError.message?.toLowerCase().includes("invalid login")) {
+        setError("Invalid email or password. Please try again.");
+      } else {
+        setError(authError.message || "Sign in failed. Please try again.");
+      }
     } else {
       router.push("/dashboard");
       router.refresh();
@@ -107,9 +114,26 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-8 text-center text-xs text-stone-400">
-            Having trouble? Contact your office manager.
-          </p>
+          <div className="mt-8 text-center space-y-2">
+            <button
+              type="button"
+              onClick={async () => {
+                if (!email) { setError("Enter your email above first."); return; }
+                const supabase = createClient();
+                await supabase.auth.resetPasswordForEmail(email, {
+                  redirectTo: `${window.location.origin}/reset-password`,
+                });
+                setResetSent(true);
+              }}
+              className="text-xs text-[#B8960C] hover:underline"
+            >
+              Forgot password?
+            </button>
+            {resetSent && (
+              <p className="text-xs text-emerald-600">Reset link sent — check your email.</p>
+            )}
+            <p className="text-xs text-stone-400">Having trouble? Contact your office manager.</p>
+          </div>
         </div>
       </div>
     </div>
