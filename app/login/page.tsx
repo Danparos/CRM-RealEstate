@@ -22,13 +22,7 @@ export default function LoginPage() {
     const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (authError) {
-      if (authError.message?.toLowerCase().includes("email not confirmed")) {
-        setError("Please check your email and click the confirmation link before signing in.");
-      } else if (authError.message?.toLowerCase().includes("invalid login")) {
-        setError("Invalid email or password. Please try again.");
-      } else {
-        setError(authError.message || "Sign in failed. Please try again.");
-      }
+      setError(`[${authError.status}] ${authError.message}`);
     } else {
       router.push("/dashboard");
       router.refresh();
