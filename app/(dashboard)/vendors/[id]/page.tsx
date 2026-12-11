@@ -91,6 +91,7 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
       createClient().auth.getUser(),
     ]).then(([v, a, p, acts, { data: { user } }]) => {
       setVendor(v);
+      setSavedVendor(v);
       setAgents(a.filter(ag => ag.active !== false));
       setProperties(p.filter(pr => pr.status !== "sold" && pr.status !== "archived"));
       setActivities(acts);
@@ -106,12 +107,44 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
     setVendor(prev => prev ? { ...prev, ...patch } : prev);
   }, []);
 
+  const [savedVendor, setSavedVendor] = useState<Vendor | null>(null);
+
   const handleSave = async () => {
     if (!vendor) return;
     setSaving(true);
     const now = new Date().toISOString();
     const updated = { ...vendor, updatedAt: now };
     await upsertVendor(updated);
+
+    // Auto-log field changes
+    const prev = savedVendor ?? vendor;
+    const changes: string[] = [];
+    if (prev.askingPrice !== vendor.askingPrice)
+      changes.push(`Asking price: ${fmt(prev.askingPrice)} → ${fmt(vendor.askingPrice)}`);
+    if (prev.valuationPrice !== vendor.valuationPrice)
+      changes.push(`Valuation price: ${fmt(prev.valuationPrice)} → ${fmt(vendor.valuationPrice)}`);
+    if (prev.listingCommission !== vendor.listingCommission)
+      changes.push(`Commission: ${prev.listingCommission ?? "—"}% → ${vendor.listingCommission ?? "—"}%`);
+    if (prev.primaryAgent !== vendor.primaryAgent)
+      changes.push(`Agent: ${prev.primaryAgent ?? "—"} → ${vendor.primaryAgent ?? "—"}`);
+    if (prev.propertyRef !== vendor.propertyRef)
+      changes.push(`Property: ${prev.propertyRef ?? "—"} → ${vendor.propertyRef ?? "—"}`);
+    if (prev.contractType !== vendor.contractType)
+      changes.push(`Contract type: ${prev.contractType ?? "—"} → ${vendor.contractType ?? "—"}`);
+    if (prev.exclusiveUntil !== vendor.exclusiveUntil)
+      changes.push(`Exclusive until: ${prev.exclusiveUntil ?? "—"} → ${vendor.exclusiveUntil ?? "—"}`);
+
+    if (changes.length > 0) {
+      const act = await createActivity({
+        vendorId:  vendor.id,
+        type:      "note",
+        note:      `Updated: ${changes.join(" · ")}`,
+        agentName: currentAgentName,
+      });
+      if (act) setActivities(prev => [act, ...prev]);
+    }
+
+    setSavedVendor(updated);
     setVendor(updated);
     setSaving(false);
     setSaved(true);
