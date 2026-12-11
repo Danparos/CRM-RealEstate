@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -91,7 +91,7 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
       createClient().auth.getUser(),
     ]).then(([v, a, p, acts, { data: { user } }]) => {
       setVendor(v);
-      setSavedVendor(v);
+      committedVendor.current = v;
       setAgents(a.filter(ag => ag.active !== false));
       setProperties(p.filter(pr => pr.status !== "sold" && pr.status !== "archived"));
       setActivities(acts);
@@ -103,11 +103,35 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
     });
   }, [params.id]);
 
+  const committedVendor = useRef<Vendor | null>(null);
+
   const update = useCallback((patch: Partial<Vendor>) => {
     setVendor(prev => prev ? { ...prev, ...patch } : prev);
   }, []);
 
-  const [savedVendor, setSavedVendor] = useState<Vendor | null>(null);
+  const logFieldChange = useCallback(async (field: string, oldVal: string, newVal: string, vendorId: string) => {
+    if (oldVal === newVal) return;
+    const act = await createActivity({
+      vendorId,
+      type:      "note",
+      note:      `${field}: ${oldVal} → ${newVal}`,
+      agentName: currentAgentName,
+    });
+    if (act) setActivities(prev => [act, ...prev]);
+  }, [currentAgentName]);
+
+  const handleBlurSave = useCallback(async (patch: Partial<Vendor>, logEntry?: { field: string; old: string; new: string }) => {
+    setVendor(prev => {
+      if (!prev) return prev;
+      const updated = { ...prev, ...patch, updatedAt: new Date().toISOString() };
+      upsertVendor(updated);
+      committedVendor.current = updated;
+      return updated;
+    });
+    if (logEntry) {
+      await logFieldChange(logEntry.field, logEntry.old, logEntry.new, (committedVendor.current ?? vendor)!.id);
+    }
+  }, [vendor, logFieldChange]);
 
   const handleSave = async () => {
     if (!vendor) return;
@@ -115,36 +139,7 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
     const now = new Date().toISOString();
     const updated = { ...vendor, updatedAt: now };
     await upsertVendor(updated);
-
-    // Auto-log field changes
-    const prev = savedVendor ?? vendor;
-    const changes: string[] = [];
-    if (prev.askingPrice !== vendor.askingPrice)
-      changes.push(`Asking price: ${fmt(prev.askingPrice)} → ${fmt(vendor.askingPrice)}`);
-    if (prev.valuationPrice !== vendor.valuationPrice)
-      changes.push(`Valuation price: ${fmt(prev.valuationPrice)} → ${fmt(vendor.valuationPrice)}`);
-    if (prev.listingCommission !== vendor.listingCommission)
-      changes.push(`Commission: ${prev.listingCommission ?? "—"}% → ${vendor.listingCommission ?? "—"}%`);
-    if (prev.primaryAgent !== vendor.primaryAgent)
-      changes.push(`Agent: ${prev.primaryAgent ?? "—"} → ${vendor.primaryAgent ?? "—"}`);
-    if (prev.propertyRef !== vendor.propertyRef)
-      changes.push(`Property: ${prev.propertyRef ?? "—"} → ${vendor.propertyRef ?? "—"}`);
-    if (prev.contractType !== vendor.contractType)
-      changes.push(`Contract type: ${prev.contractType ?? "—"} → ${vendor.contractType ?? "—"}`);
-    if (prev.exclusiveUntil !== vendor.exclusiveUntil)
-      changes.push(`Exclusive until: ${prev.exclusiveUntil ?? "—"} → ${vendor.exclusiveUntil ?? "—"}`);
-
-    if (changes.length > 0) {
-      const act = await createActivity({
-        vendorId:  vendor.id,
-        type:      "note",
-        note:      `Updated: ${changes.join(" · ")}`,
-        agentName: currentAgentName,
-      });
-      if (act) setActivities(prev => [act, ...prev]);
-    }
-
-    setSavedVendor(updated);
+    committedVendor.current = updated;
     setVendor(updated);
     setSaving(false);
     setSaved(true);
@@ -275,7 +270,10 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
               value={vendor.primaryAgentId ?? ""}
               onChange={e => {
                 const a = agents.find(ag => ag.id === e.target.value);
-                update({ primaryAgentId: e.target.value || undefined, primaryAgent: a?.name });
+                const newName = a?.name;
+                const oldName = committedVendor.current?.primaryAgent;
+                update({ primaryAgentId: e.target.value || undefined, primaryAgent: newName });
+                handleBlurSave({ primaryAgentId: e.target.value || undefined, primaryAgent: newName }, { field: "Agent", old: oldName ?? "—", new: newName ?? "—" });
               }}
               className={inp + " appearance-none cursor-pointer"}
             >
@@ -295,7 +293,9 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
               value={vendor.propertyId ?? ""}
               onChange={e => {
                 const p = properties.find(pr => pr.id === e.target.value);
+                const oldRef = committedVendor.current?.propertyRef;
                 update({ propertyId: e.target.value || undefined, propertyRef: p?.reference });
+                handleBlurSave({ propertyId: e.target.value || undefined, propertyRef: p?.reference }, { field: "Property", old: oldRef ?? "—", new: p?.reference ?? "—" });
               }}
               className={inp + " appearance-none cursor-pointer"}
             >
@@ -313,19 +313,30 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
           </div>
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Asking Price (€)</label>
-            <input type="number" value={vendor.askingPrice?.toString() ?? ""} onChange={e => update({ askingPrice: e.target.value ? Number(e.target.value) : undefined })} className={inp} placeholder="1500000" />
+            <input type="number" value={vendor.askingPrice?.toString() ?? ""} onChange={e => update({ askingPrice: e.target.value ? Number(e.target.value) : undefined })}
+              onBlur={e => handleBlurSave({ askingPrice: e.target.value ? Number(e.target.value) : undefined }, { field: "Asking price", old: fmt(committedVendor.current?.askingPrice), new: fmt(e.target.value ? Number(e.target.value) : undefined) })}
+              className={inp} placeholder="1500000" />
           </div>
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Valuation Price (€)</label>
-            <input type="number" value={vendor.valuationPrice?.toString() ?? ""} onChange={e => update({ valuationPrice: e.target.value ? Number(e.target.value) : undefined })} className={inp} placeholder="1400000" />
+            <input type="number" value={vendor.valuationPrice?.toString() ?? ""} onChange={e => update({ valuationPrice: e.target.value ? Number(e.target.value) : undefined })}
+              onBlur={e => handleBlurSave({ valuationPrice: e.target.value ? Number(e.target.value) : undefined }, { field: "Valuation price", old: fmt(committedVendor.current?.valuationPrice), new: fmt(e.target.value ? Number(e.target.value) : undefined) })}
+              className={inp} placeholder="1400000" />
           </div>
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Listing Commission (%)</label>
-            <input type="number" step="0.1" value={vendor.listingCommission?.toString() ?? ""} onChange={e => update({ listingCommission: e.target.value ? Number(e.target.value) : undefined })} className={inp} placeholder="2" />
+            <input type="number" step="0.1" value={vendor.listingCommission?.toString() ?? ""} onChange={e => update({ listingCommission: e.target.value ? Number(e.target.value) : undefined })}
+              onBlur={e => handleBlurSave({ listingCommission: e.target.value ? Number(e.target.value) : undefined }, { field: "Commission", old: `${committedVendor.current?.listingCommission ?? "—"}%`, new: `${e.target.value || "—"}%` })}
+              className={inp} placeholder="2" />
           </div>
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Contract Type</label>
-            <select value={vendor.contractType ?? ""} onChange={e => update({ contractType: (e.target.value as Vendor["contractType"]) || undefined })} className={inp + " appearance-none cursor-pointer"}>
+            <select value={vendor.contractType ?? ""} onChange={e => {
+                const oldVal = committedVendor.current?.contractType;
+                const newVal = (e.target.value as Vendor["contractType"]) || undefined;
+                update({ contractType: newVal });
+                handleBlurSave({ contractType: newVal }, { field: "Contract type", old: oldVal ?? "—", new: newVal ?? "—" });
+              }} className={inp + " appearance-none cursor-pointer"}>
               <option value="">— Select —</option>
               <option value="exclusive">Exclusive</option>
               <option value="open">Open</option>
