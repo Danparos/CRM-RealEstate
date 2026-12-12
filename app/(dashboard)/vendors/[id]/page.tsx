@@ -246,23 +246,33 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
         <div className="grid grid-cols-2 gap-4 pt-4">
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">First Name</label>
-            <input value={vendor.firstName} onChange={e => update({ firstName: e.target.value })} className={inp} />
+            <input value={vendor.firstName} onChange={e => update({ firstName: e.target.value })}
+              onBlur={e => handleBlurSave({ firstName: e.target.value }, { field: "First name", old: committedVendor.current?.firstName ?? "—", new: e.target.value || "—" })}
+              className={inp} />
           </div>
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Last Name</label>
-            <input value={vendor.lastName} onChange={e => update({ lastName: e.target.value })} className={inp} />
+            <input value={vendor.lastName} onChange={e => update({ lastName: e.target.value })}
+              onBlur={e => handleBlurSave({ lastName: e.target.value }, { field: "Last name", old: committedVendor.current?.lastName ?? "—", new: e.target.value || "—" })}
+              className={inp} />
           </div>
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Email</label>
-            <input type="email" value={vendor.email ?? ""} onChange={e => update({ email: e.target.value || undefined })} className={inp} placeholder="owner@email.com" />
+            <input type="email" value={vendor.email ?? ""} onChange={e => update({ email: e.target.value || undefined })}
+              onBlur={e => handleBlurSave({ email: e.target.value || undefined }, { field: "Email", old: committedVendor.current?.email ?? "—", new: e.target.value || "—" })}
+              className={inp} placeholder="owner@email.com" />
           </div>
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Phone / WhatsApp</label>
-            <input type="tel" value={vendor.phone ?? ""} onChange={e => update({ phone: e.target.value || undefined })} className={inp} placeholder="+30 694 …" />
+            <input type="tel" value={vendor.phone ?? ""} onChange={e => update({ phone: e.target.value || undefined })}
+              onBlur={e => handleBlurSave({ phone: e.target.value || undefined }, { field: "Phone", old: committedVendor.current?.phone ?? "—", new: e.target.value || "—" })}
+              className={inp} placeholder="+30 694 …" />
           </div>
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Nationality</label>
-            <input value={vendor.nationality ?? ""} onChange={e => update({ nationality: e.target.value || undefined })} className={inp} placeholder="e.g. GR, DE" />
+            <input value={vendor.nationality ?? ""} onChange={e => update({ nationality: e.target.value || undefined })}
+              onBlur={e => handleBlurSave({ nationality: e.target.value || undefined }, { field: "Nationality", old: committedVendor.current?.nationality ?? "—", new: e.target.value || "—" })}
+              className={inp} placeholder="e.g. GR, DE" />
           </div>
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Assigned Agent</label>
