@@ -101,6 +101,8 @@ export interface Activity {
   metadata?: Record<string, string>;
 }
 
+export type OwnerType = "private_owner" | "developer";
+
 export interface Vendor {
   id: string;
   salutation?: Salutation;
@@ -110,6 +112,7 @@ export interface Vendor {
   phone?: string;
   nationality?: string;
   language?: string;
+  ownerType?: OwnerType;
   stage: VendorStage;
   primaryAgentId?: string;
   primaryAgent?: string;

@@ -27,6 +27,7 @@ function toVendor(row: Record<string, unknown>): Vendor {
     stageEnteredAt:   row.stage_entered_at as string | undefined,
     createdAt:        row.created_at as string | undefined,
     updatedAt:        row.updated_at as string | undefined,
+    ownerType:        row.owner_type as Vendor["ownerType"],
     archived:         row.archived as boolean | undefined,
     archivedAt:       row.archived_at as string | undefined,
   };
@@ -58,6 +59,7 @@ function toRow(v: Vendor): Record<string, unknown> {
     stage_entered_at:   v.stageEnteredAt     ?? null,
     ...(v.createdAt ? { created_at: v.createdAt } : {}),
     updated_at:         new Date().toISOString(),
+    owner_type:         v.ownerType          ?? null,
     archived:           v.archived           ?? false,
     archived_at:        v.archivedAt         ?? null,
   };

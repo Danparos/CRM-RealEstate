@@ -10,13 +10,20 @@ interface HeaderProps {
 }
 
 const PAGE_TITLES: Record<string, { title: string; subtitle?: string }> = {
-  "/dashboard":  { title: "Dashboard",   subtitle: "Overview & insights"        },
-  "/clients":    { title: "Clients",     subtitle: "Manage your client base"    },
-  "/pipeline":   { title: "Pipeline",    subtitle: "Deal flow & stage tracking" },
-  "/properties": { title: "Properties",  subtitle: "Paros property listings"    },
-  "/calendar":   { title: "Calendar",    subtitle: "Appointments & viewings"    },
-  "/reports":    { title: "Reports",     subtitle: "Performance & analytics"    },
-  "/settings":   { title: "Settings",    subtitle: ""                           },
+  "/dashboard":   { title: "Dashboard",        subtitle: "Overview & insights"        },
+  "/clients":     { title: "Clients",          subtitle: "Manage your client base"    },
+  "/pipeline":    { title: "Pipeline",         subtitle: "Deal flow & stage tracking" },
+  "/properties":  { title: "Properties",       subtitle: "Paros property listings"    },
+  "/calendar":    { title: "Calendar",         subtitle: "Appointments & viewings"    },
+  "/reports":     { title: "Reports",          subtitle: "Performance & analytics"    },
+  "/settings":    { title: "Settings",         subtitle: ""                           },
+  "/vendors":     { title: "Property Owners",  subtitle: "Seller pipeline"            },
+  "/commissions": { title: "Commissions",      subtitle: "Earnings & payouts"         },
+  "/contacts":    { title: "Contacts",         subtitle: "Address book"               },
+  "/contracts":   { title: "Transactions",     subtitle: "Active deals"               },
+  "/tasks":       { title: "Tasks",            subtitle: "To-do & follow-ups"         },
+  "/marketing":   { title: "Marketing",        subtitle: "Listings & campaigns"       },
+  "/admin":       { title: "Admin",            subtitle: "System settings"            },
 }
 
 function getPageMeta(pathname: string) {

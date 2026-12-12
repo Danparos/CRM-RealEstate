@@ -5,15 +5,15 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft, Save, Check, Phone, Mail, Globe, Home,
-  Building2, ChevronDown, ChevronUp, Loader2, CalendarDays, BadgePercent
+  Building2, ChevronDown, ChevronUp, Loader2, CalendarDays, BadgePercent, Plus, X
 } from "lucide-react";
 import { getVendor, upsertVendor } from "@/lib/db/vendors";
 import { getAllAgents } from "@/lib/db/agents";
-import { getAllProperties } from "@/lib/db/properties";
+import { getAllProperties, setPropertyVendor } from "@/lib/db/properties";
 import { getActivitiesForVendor, createActivity } from "@/lib/db/activities";
 import { createClient } from "@/lib/supabase/client";
 import { ActivityTimeline } from "@/components/clients/activity-timeline";
-import type { Vendor, VendorStage, Agent, Activity, ActivityType } from "@/types";
+import type { Vendor, VendorStage, Agent, Activity, ActivityType, OwnerType } from "@/types";
 import type { Property } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -69,10 +69,13 @@ function Section({ title, icon: Icon, open, onToggle, children }: {
 
 export default function VendorDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter();
-  const [vendor,     setVendor]     = useState<Vendor | null>(null);
-  const [agents,     setAgents]     = useState<Agent[]>([]);
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [activities, setActivities] = useState<Activity[]>([]);
+  const [vendor,          setVendor]          = useState<Vendor | null>(null);
+  const [agents,          setAgents]          = useState<Agent[]>([]);
+  const [properties,      setProperties]      = useState<Property[]>([]);
+  const [linkedProps,     setLinkedProps]     = useState<Property[]>([]);
+  const [activities,      setActivities]      = useState<Activity[]>([]);
+  const [addingProperty,  setAddingProperty]  = useState(false);
+  const [propToAdd,       setPropToAdd]       = useState("");
   const [currentAgentName, setCurrentAgentName] = useState("Agent");
   const [loading,  setLoading]  = useState(true);
   const [saving,   setSaving]   = useState(false);
@@ -93,7 +96,9 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
       setVendor(v);
       committedVendor.current = v;
       setAgents(a.filter(ag => ag.active !== false));
-      setProperties(p.filter(pr => pr.status !== "sold" && pr.status !== "archived"));
+      const allProps = p.filter(pr => pr.status !== "archived");
+      setLinkedProps(allProps.filter(pr => (pr as any).vendorId === params.id));
+      setProperties(allProps.filter(pr => !(pr as any).vendorId));
       setActivities(acts);
       if (user?.email) {
         const me = a.find(ag => ag.email === user.email);
@@ -132,6 +137,32 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
       await logFieldChange(logEntry.field, logEntry.old, logEntry.new, (committedVendor.current ?? vendor)!.id);
     }
   }, [vendor, logFieldChange]);
+
+  const handleLinkProperty = async () => {
+    if (!propToAdd || !vendor) return;
+    const prop = properties.find(p => p.id === propToAdd);
+    if (!prop) return;
+    const ok = await setPropertyVendor(propToAdd, vendor.id);
+    if (!ok) return;
+    setLinkedProps(prev => [...prev, { ...prop, vendorId: vendor.id }]);
+    setProperties(prev => prev.filter(p => p.id !== propToAdd));
+    setPropToAdd("");
+    setAddingProperty(false);
+    const act = await createActivity({ vendorId: vendor.id, type: "note", note: `Property linked: ${prop.reference}`, agentName: currentAgentName });
+    if (act) setActivities(prev => [act, ...prev]);
+  };
+
+  const handleUnlinkProperty = async (propId: string) => {
+    if (!vendor) return;
+    const prop = linkedProps.find(p => p.id === propId);
+    if (!prop) return;
+    const ok = await setPropertyVendor(propId, null);
+    if (!ok) return;
+    setLinkedProps(prev => prev.filter(p => p.id !== propId));
+    setProperties(prev => [...prev, { ...prop, vendorId: undefined }]);
+    const act = await createActivity({ vendorId: vendor.id, type: "note", note: `Property unlinked: ${prop.reference}`, agentName: currentAgentName });
+    if (act) setActivities(prev => [act, ...prev]);
+  };
 
   const handleSave = async () => {
     if (!vendor) return;
@@ -194,7 +225,6 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
   );
 
   const cfg = STAGE_CONFIG[vendor.stage];
-  const linkedProperty = properties.find(p => p.id === vendor.propertyId);
 
   return (
     <div className="max-w-3xl space-y-5">
@@ -275,6 +305,29 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
               className={inp} placeholder="e.g. GR, DE" />
           </div>
           <div>
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Owner Type</label>
+            <div className="flex gap-3 mt-1">
+              {(["private_owner", "developer"] as OwnerType[]).map(ot => (
+                <label key={ot} className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="ownerType"
+                    value={ot}
+                    checked={vendor.ownerType === ot}
+                    onChange={() => {
+                      const old = committedVendor.current?.ownerType ?? "—";
+                      const label = ot === "private_owner" ? "Private Owner" : "Developer";
+                      update({ ownerType: ot });
+                      handleBlurSave({ ownerType: ot }, { field: "Owner type", old, new: label });
+                    }}
+                    className="accent-[#B8960C]"
+                  />
+                  <span className="text-sm text-stone-700">{ot === "private_owner" ? "Private Owner" : "Developer"}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Assigned Agent</label>
             <select
               value={vendor.primaryAgentId ?? ""}
@@ -294,92 +347,55 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
         </div>
       </Section>
 
-      {/* Property & financials */}
-      <Section title="Property & Deal Terms" icon={Home} open={sections.property} onToggle={() => setSections(s => ({ ...s, property: !s.property }))}>
-        <div className="grid grid-cols-2 gap-4 pt-4">
-          <div className="col-span-2">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Linked Property</label>
-            <select
-              value={vendor.propertyId ?? ""}
-              onChange={e => {
-                const p = properties.find(pr => pr.id === e.target.value);
-                const oldRef = committedVendor.current?.propertyRef;
-                update({ propertyId: e.target.value || undefined, propertyRef: p?.reference });
-                handleBlurSave({ propertyId: e.target.value || undefined, propertyRef: p?.reference }, { field: "Property", old: oldRef ?? "—", new: p?.reference ?? "—" });
-              }}
-              className={inp + " appearance-none cursor-pointer"}
-            >
-              <option value="">— No property linked —</option>
-              {properties.map(p => (
-                <option key={p.id} value={p.id}>{p.reference} · {Object.values(p.title)[0] ?? ""}</option>
+      {/* Linked properties */}
+      <Section title="Linked Property" icon={Home} open={sections.property} onToggle={() => setSections(s => ({ ...s, property: !s.property }))}>
+        <div className="pt-4">
+          <div>
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Linked Properties</label>
+            <div className="space-y-2 mb-2">
+              {linkedProps.length === 0 && !addingProperty && (
+                <p className="text-sm text-stone-400 py-1">No properties linked yet</p>
+              )}
+              {linkedProps.map(p => (
+                <div key={p.id} className="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2">
+                  <Building2 size={13} className="text-stone-400 shrink-0" />
+                  <Link href={`/properties/${p.id}`}
+                    className="flex-1 text-sm text-stone-800 font-medium hover:text-[#B8960C] transition-colors">
+                    {p.reference} · {Object.values(p.title)[0] ?? ""}
+                  </Link>
+                  <button onClick={() => handleUnlinkProperty(p.id)}
+                    className="text-stone-300 hover:text-red-500 transition-colors p-1 rounded"
+                    title="Unlink property">
+                    <X size={12} strokeWidth={2.5} />
+                  </button>
+                </div>
               ))}
-            </select>
-            {linkedProperty && (
-              <Link href={`/properties/${linkedProperty.id}`}
-                className="inline-flex items-center gap-1.5 mt-2 text-xs text-[#B8960C] hover:underline font-medium">
-                <Building2 size={11} /> View property {linkedProperty.reference}
-              </Link>
+            </div>
+            {addingProperty ? (
+              <div className="flex gap-2">
+                <select value={propToAdd} onChange={e => setPropToAdd(e.target.value)}
+                  className={inp + " appearance-none cursor-pointer"}>
+                  <option value="">— Select property —</option>
+                  {properties.map(p => (
+                    <option key={p.id} value={p.id}>{p.reference} · {Object.values(p.title)[0] ?? ""}</option>
+                  ))}
+                </select>
+                <button onClick={handleLinkProperty} disabled={!propToAdd}
+                  className="h-10 px-4 rounded-xl bg-[#B8960C] text-white text-xs font-semibold hover:bg-[#9e7f0a] transition-colors disabled:opacity-40 shrink-0">
+                  Link
+                </button>
+                <button onClick={() => { setAddingProperty(false); setPropToAdd(""); }}
+                  className="h-10 px-3 rounded-xl border border-stone-200 text-stone-500 text-xs font-medium hover:border-stone-300 transition-colors shrink-0">
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => setAddingProperty(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B8960C] hover:underline">
+                <Plus size={12} strokeWidth={2.5} /> Add property
+              </button>
             )}
           </div>
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Asking Price (€)</label>
-            <input type="number" value={vendor.askingPrice?.toString() ?? ""} onChange={e => update({ askingPrice: e.target.value ? Number(e.target.value) : undefined })}
-              onBlur={e => handleBlurSave({ askingPrice: e.target.value ? Number(e.target.value) : undefined }, { field: "Asking price", old: fmt(committedVendor.current?.askingPrice), new: fmt(e.target.value ? Number(e.target.value) : undefined) })}
-              className={inp} placeholder="1500000" />
-          </div>
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Valuation Price (€)</label>
-            <input type="number" value={vendor.valuationPrice?.toString() ?? ""} onChange={e => update({ valuationPrice: e.target.value ? Number(e.target.value) : undefined })}
-              onBlur={e => handleBlurSave({ valuationPrice: e.target.value ? Number(e.target.value) : undefined }, { field: "Valuation price", old: fmt(committedVendor.current?.valuationPrice), new: fmt(e.target.value ? Number(e.target.value) : undefined) })}
-              className={inp} placeholder="1400000" />
-          </div>
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Listing Commission (%)</label>
-            <input type="number" step="0.1" value={vendor.listingCommission?.toString() ?? ""} onChange={e => update({ listingCommission: e.target.value ? Number(e.target.value) : undefined })}
-              onBlur={e => handleBlurSave({ listingCommission: e.target.value ? Number(e.target.value) : undefined }, { field: "Commission", old: `${committedVendor.current?.listingCommission ?? "—"}%`, new: `${e.target.value || "—"}%` })}
-              className={inp} placeholder="2" />
-          </div>
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Contract Type</label>
-            <select value={vendor.contractType ?? ""} onChange={e => {
-                const oldVal = committedVendor.current?.contractType;
-                const newVal = (e.target.value as Vendor["contractType"]) || undefined;
-                update({ contractType: newVal });
-                handleBlurSave({ contractType: newVal }, { field: "Contract type", old: oldVal ?? "—", new: newVal ?? "—" });
-              }} className={inp + " appearance-none cursor-pointer"}>
-              <option value="">— Select —</option>
-              <option value="exclusive">Exclusive</option>
-              <option value="open">Open</option>
-            </select>
-          </div>
-          {vendor.contractType === "exclusive" && (
-            <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Exclusive Until</label>
-              <input type="date" value={vendor.exclusiveUntil ?? ""} onChange={e => update({ exclusiveUntil: e.target.value || undefined })} className={inp} />
-            </div>
-          )}
-        </div>
-
-        {/* Commission preview */}
-        {vendor.askingPrice && vendor.listingCommission && (
-          <div className="mt-4 rounded-xl border border-[#B8960C]/20 bg-amber-50/60 px-5 py-4">
-            <p className="text-[10px] uppercase tracking-wider font-semibold text-stone-400 mb-2">Expected Seller Commission</p>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-stone-600">
-                {fmt(vendor.askingPrice)} × {vendor.listingCommission}%
-              </span>
-              <span className="text-lg font-bold text-[#B8960C]">
-                {fmt((vendor.askingPrice * vendor.listingCommission) / 100)}
-              </span>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-4">
-          <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Notes</label>
-          <textarea value={vendor.notes ?? ""} onChange={e => update({ notes: e.target.value || undefined })}
-            rows={3} className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm text-stone-800 outline-none focus:border-[#B8960C] focus:ring-2 focus:ring-[#B8960C]/20 transition-all resize-none placeholder:text-stone-400"
-            placeholder="Notes about this vendor relationship…" />
         </div>
       </Section>
 

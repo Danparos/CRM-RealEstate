@@ -189,6 +189,20 @@ export async function upsertProperty(p: Property): Promise<void> {
   }
 }
 
+export async function setPropertyVendor(propertyId: string, vendorId: string | null): Promise<boolean> {
+  try {
+    const { error } = await createClient()
+      .from("properties")
+      .update({ vendor_id: vendorId })
+      .eq("id", propertyId);
+    if (error) { console.error("[db/properties] setPropertyVendor:", error.message); return false; }
+    return true;
+  } catch (err) {
+    console.error("[db/properties] setPropertyVendor unexpected:", err);
+    return false;
+  }
+}
+
 /** Returns the next reference string, e.g. "EK-013" */
 export async function getNextReference(): Promise<string> {
   try {
