@@ -189,7 +189,7 @@ export default function VendorDetailPage({ params }: { params: { id: string } })
   if (!vendor) return (
     <div className="text-center py-24 text-stone-400">
       <p>Vendor not found.</p>
-      <Link href="/vendors" className="text-[#B8960C] text-sm font-semibold hover:underline mt-2 block">Back to vendors</Link>
+      <Link href="/vendors" className="text-[#B8960C] text-sm font-semibold hover:underline mt-2 block">Back to property owners</Link>
     </div>
   );
 

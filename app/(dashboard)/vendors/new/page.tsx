@@ -103,7 +103,7 @@ export default function NewVendorPage() {
           <ArrowLeft size={14} strokeWidth={2} />
         </Link>
         <div>
-          <h1 className="font-serif text-2xl font-semibold text-stone-900">Add Vendor</h1>
+          <h1 className="font-serif text-2xl font-semibold text-stone-900">Add Property Owner</h1>
           <p className="text-sm text-stone-400 mt-0.5">New seller / property owner</p>
         </div>
       </div>
@@ -203,7 +203,7 @@ export default function NewVendorPage() {
         <div className="flex gap-3 pt-2 border-t border-stone-100">
           <button type="submit" disabled={saving}
             className="inline-flex items-center gap-2 h-10 px-6 rounded-lg bg-[#B8960C] text-white text-sm font-semibold hover:bg-[#9e7f0a] transition-colors shadow-sm disabled:opacity-60">
-            {saving ? "Saving…" : "Add Vendor"}
+            {saving ? "Saving…" : "Add Property Owner"}
           </button>
           <Link href="/vendors" className="h-10 px-5 inline-flex items-center rounded-lg text-sm font-medium text-stone-500 hover:text-stone-700 border border-stone-200 hover:border-stone-300 transition-colors">
             Cancel

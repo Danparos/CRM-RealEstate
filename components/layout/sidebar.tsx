@@ -29,7 +29,7 @@ const NAV_SECTIONS = [
     label: "Deal Room",
     items: [
       { label: "Transactions", icon: FileSignature, href: "/contracts"    },
-      { label: "Vendors",      icon: Store,         href: "/vendors"      },
+      { label: "Property Owners", icon: Store,       href: "/vendors"      },
       { label: "Commissions",  icon: TrendingUp,    href: "/commissions"  },
       { label: "Contacts",     icon: Users2,        href: "/contacts"     },
     ],

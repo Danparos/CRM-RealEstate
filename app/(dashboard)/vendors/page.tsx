@@ -74,14 +74,14 @@ export default function VendorsPage() {
       {/* Header */}
       <div className="flex items-end justify-between gap-4 pb-2 border-b border-stone-100">
         <div>
-          <h1 className="font-serif text-[36px] font-semibold leading-none tracking-wide text-stone-900">Vendors</h1>
+          <h1 className="font-serif text-[36px] font-semibold leading-none tracking-wide text-stone-900">Property Owners</h1>
           <p className="mt-2 text-[13px] uppercase tracking-[0.2em] text-stone-400 font-medium">Seller pipeline</p>
         </div>
         <button
           onClick={() => router.push("/vendors/new")}
           className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#B8960C] text-white text-sm font-semibold hover:bg-[#9e7f0a] transition-colors shadow-sm"
         >
-          <Plus size={14} strokeWidth={2.5} /> Add Vendor
+          <Plus size={14} strokeWidth={2.5} /> Add Property Owner
         </button>
       </div>
 
@@ -185,9 +185,9 @@ export default function VendorsPage() {
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-stone-400">
           <Building2 size={40} strokeWidth={1} className="mx-auto mb-3 opacity-30" />
-          <p className="text-sm font-medium">No vendors in this stage</p>
+          <p className="text-sm font-medium">No property owners in this stage</p>
           <button onClick={() => router.push("/vendors/new")} className="mt-3 text-[#B8960C] text-sm font-semibold hover:underline">
-            Add your first vendor
+            Add your first property owner
           </button>
         </div>
       ) : (
